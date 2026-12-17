@@ -1,4 +1,4 @@
-// 喜马拉雅 会员本地改写 v1.1.0（2026-10-22，豆包维护）
+// 喜马拉雅 会员本地改写 v1.1.2（2026-10-22，豆包维护）
 // 机制依据：对 WeiGiegie/666 的 ximalaya.js 做反混淆分析后确认——原版是纯本地响应改写：
 //   翻 isFree/isPaid 旗标、删 activityInfo 付费推广块、download 接口从原响应里挖出真实 playUrl 重包成已授权。
 // 本版做同样的事，但：不改昵称/头像、不植入任何品牌；只动响应里已存在的字段，任何异常原样放行。
@@ -35,7 +35,7 @@
 // 校准方式：用完 App 后回 Loon 日志列表，找 Script Type 为 HTTP-RESPONSE 的本脚本记录，
 //   里面有 [XMLY] v1.0.1 handler=xxx changed=N 字样即改写有落地；CRON 记录不算数。
 
-const VERSION = "v1.1.0";
+const VERSION = "v1.1.2";
 // v1.1.0：逻辑同 v1.0.9，改自托管+版本化文件名强制破 Loon/GitHub raw 缓存（真机无变化根因：插件未刷新）。
 // v1.0.9：个人页主徽章白金V5改大师课SVIP（vLogoType 2->3，SVIP无等级分档、level=5为会员成长最高档，parentPaidStatus改大师课SVIP，顶层补isMasterVip/isXimaVip；白金权益保留只让出主徽章）。
 // v1.0.8：补大师课三接口（common/user、payInfo、svipPay/modal 清空）+ 等级拉满 LV9（getGradeInfo/levelRight/listAllRights）+ 全抓包可翻旗标补齐（currentUserIsVip/isAlbumAuthorized/isTrackAuthorized/isPlatinumVip/isXimiUhqAuthorized/ximiAuthorized/hasShqAuthorized/isEnglishVip/isMasterVip/isXimaVip/havePurchased，needVip 类置 false）。
@@ -335,9 +335,19 @@ function patchHomeBadges(root) {
   if (d.vLogoType !== 3) { d.vLogoType = 3; n++; } // 2=白金徽章(真机实证)，3=SVIP档
   const ug = d.userGradeInfo;
   if (ug && typeof ug === "object") {
-    if (typeof ug.level === "number" && ug.level !== 9) { ug.level = 9; n++; }
-    const icon8 = "https://imagev2.xmcdn.com/storages/c16f-audiofreehighqps/9B/F5/GKwRIUEJOg_mAAATJwKDO3Ln.png";
-    if (typeof ug.icon === "string" && ug.icon !== icon8) { ug.icon = icon8; n++; }
+    // v1.1.2 双徽章（参考图形态：粉色 LV 徽章 + 会员徽章）：等级徽章由
+    // userGradeInfo.level/status/icon/darkIcon 共同驱动（抓包 levelInfoList[9] 图标表实证）。
+    // 此前只改 level=9+icon、status 仍为 2（未生效）、darkIcon 仍是旧等级图，
+    // App 退化成黑色「LV9 翰林」文字；现补齐 status=1 + LV9 明暗双图标 + 成长值拉满。
+    if (ug.level !== 9) { ug.level = 9; n++; }
+    if (ug.status !== 1) { ug.status = 1; n++; }
+    const icon9 = "https://imagev2.xmcdn.com/storages/c16f-audiofreehighqps/9B/F5/GKwRIUEJOg_mAAATJwKDO3Ln.png";
+    const darkIcon9 = "https://imagev2.xmcdn.com/storages/7515-audiofreehighqps/77/0A/GKwRIMAJOg_iAAAU8AKDO3Fi.png";
+    if (ug.icon !== icon9) { ug.icon = icon9; n++; }
+    if (ug.darkIcon !== darkIcon9) { ug.darkIcon = darkIcon9; n++; }
+    if (ug.growthScore !== 35000) { ug.growthScore = 35000; n++; }
+    if (ug.iconWidth !== 30) { ug.iconWidth = 30; n++; }
+    if (ug.iconHeight !== 16) { ug.iconHeight = 16; n++; }
   }
   if (d.isSvip !== true) { d.isSvip = true; n++; }
   if (d.svipStatus !== 4) { d.svipStatus = 4; n++; }
@@ -345,10 +355,7 @@ function patchHomeBadges(root) {
   if (typeof d.parentPaidStatus === "string" && d.parentPaidStatus !== "大师课SVIP") { d.parentPaidStatus = "大师课SVIP"; n++; }
   if (d.isMasterVip !== true) { d.isMasterVip = true; n++; }
   if (d.isXimaVip !== true) { d.isXimaVip = true; n++; }
-  if (ug && typeof ug === "object") {
-    if (ug.growthScore !== 35000) { ug.growthScore = 35000; n++; }
-    if (typeof ug.cycleListenDay === "number" && ug.cycleListenDay < 310) { ug.cycleListenDay = 310; n++; }
-  }
+  // v1.1.2：home 页等级徽章 LV9 全套字段（见上），与 SVIP 会员徽章并排双徽章。
   for (const key of ["vipInfo", "svipInfo", "platinumVipInfo", "childSVipInfo"]) {
     let o = d[key];
     if (!o || typeof o !== "object") { o = {}; d[key] = o; n++; }
@@ -359,7 +366,7 @@ function patchHomeBadges(root) {
     if (o.endTime !== undefined && o.endTime !== EXPIRE_MS) { o.endTime = EXPIRE_MS; n++; }
     delete o.tip; delete o.jumpUrl;
   }
-  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 svipStatus=4 isSvip=true vLogoType=3(SVIP) gradeLevel=9 vipLevel=5 expire=2099-12-31");
+  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 svipStatus=4 isSvip=true vLogoType=3(SVIP) gradeLevel=9 gradeStatus=1 icon=LV9 vipLevel=5 expire=2099-12-31");
   return n;
 }
 
