@@ -14,6 +14,7 @@ Loon 会员本地改写插件合集（自维护）。与去广告仓库 Loon-AdB
 | HelloTalk VIP | v13 | plugin/HelloTalk.plugin |
 | 咸鱼之王温和版 | xyzw-safe v1.0.0 | plugin/XYZW-Safe.plugin |
 | uaena 蛋蛋不语 | uaena-dandan v1.0.0 | plugin/UaenaDandan.plugin |
+| uaena Spotify | uaena-spotify v1.0.0 | plugin/UaenaSpotify.plugin |
 
 订阅地址为各文件的 raw 链接（raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/plugin/<文件名>）。每个插件另有美 VPS 备用订阅（1443 站点对应目录），GitHub 不可达时可用。
 
