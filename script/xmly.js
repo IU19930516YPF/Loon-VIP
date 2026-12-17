@@ -1,4 +1,4 @@
-// 喜马拉雅 会员本地改写 v1.0.7（2026-10-22，豆包维护）
+// 喜马拉雅 会员本地改写 v1.0.8（2026-10-22，豆包维护）
 // 机制依据：对 WeiGiegie/666 的 ximalaya.js 做反混淆分析后确认——原版是纯本地响应改写：
 //   翻 isFree/isPaid 旗标、删 activityInfo 付费推广块、download 接口从原响应里挖出真实 playUrl 重包成已授权。
 // 本版做同样的事，但：不改昵称/头像、不植入任何品牌；只动响应里已存在的字段，任何异常原样放行。
@@ -35,7 +35,8 @@
 // 校准方式：用完 App 后回 Loon 日志列表，找 Script Type 为 HTTP-RESPONSE 的本脚本记录，
 //   里面有 [XMLY] v1.0.1 handler=xxx changed=N 字样即改写有落地；CRON 记录不算数。
 
-const VERSION = "v1.0.7";
+const VERSION = "v1.0.8";
+// v1.0.8：补大师课三接口（common/user、payInfo、svipPay/modal 清空）+ 等级拉满 LV9（getGradeInfo/levelRight/listAllRights）+ 全抓包可翻旗标补齐（currentUserIsVip/isAlbumAuthorized/isTrackAuthorized/isPlatinumVip/isXimiUhqAuthorized/ximiAuthorized/hasShqAuthorized/isEnglishVip/isMasterVip/isXimaVip/havePurchased，needVip 类置 false）。
 // v1.0.7：SVIP 徽章补齐（home 顶层 isSvip/svipStatus、四块 *Info 缺失时新建、childSVipInfo 同翻、
 // my/vip 与 vip-info/vip-check 同步 SVIP 旗标）；各接口到期统一 2099-12-31（用户指定）。
 const EXPIRE_MS = Date.parse("2099-12-31T23:59:59+08:00");
@@ -90,6 +91,12 @@ if (typeof $request === "undefined" || typeof $response === "undefined") {
       if (handler === "vipcheck") {
         changed += patchVipCheck(obj);
       }
+      if (handler === "masteruser") changed += patchMasterUser(obj);
+      if (handler === "masterpay") changed += patchMasterPay(obj);
+      if (handler === "mastermodal") changed += patchMasterModal(obj);
+      if (handler === "grade") changed += patchGrade(obj);
+      if (handler === "levelright") changed += patchRights(obj, 1);
+      if (handler === "allrights") changed += patchRights(obj, 2);
       if (changed > 0) {
         console.log(`[XMLY] ${VERSION} handler=${handler} changed=${changed}`);
         $done({ body: JSON.stringify(obj) });
@@ -109,6 +116,12 @@ function route(u) {
   if (u.indexOf("business-vip-aggregation-channel-web/content") !== -1) return "vipagg";
   if (u.indexOf("business-vip-center-mobile-web/user/vip-info") !== -1) return "vipinfo";
   if (u.indexOf("/vip/check/user/") !== -1) return "vipcheck";
+  if (u.indexOf("business-master-class-mobile-web/common/user") !== -1) return "masteruser";
+  if (u.indexOf("business-master-class-mobile-web/v2/tab/payInfo") !== -1) return "masterpay";
+  if (u.indexOf("business-master-class-mobile-web/svipPay/modal/info") !== -1) return "mastermodal";
+  if (u.indexOf("mobile-user-grade/grade/getGradeInfo") !== -1) return "grade";
+  if (u.indexOf("mobile-user-grade/right/levelRight") !== -1) return "levelright";
+  if (u.indexOf("mobile-user-grade/right/listAllRights") !== -1) return "allrights";
   if (u.indexOf("mobile-user/v2/homePage") !== -1) return "home";
   if (u.indexOf("product/detail/v1") !== -1) return "product";
   if (u.indexOf("v1/album/track/ts") !== -1) return "album";
@@ -149,6 +162,8 @@ function walk(o) {
     if (k === "isVip" && v !== true) { o[k] = true; n++; continue; }
     if ((k === "isSvip" || k === "isSVIP" || k === "svip") && typeof v === "boolean" && v !== true) { o[k] = true; n++; continue; }
     if (k === "svipStatus" && typeof v === "number" && v !== 4) { o[k] = 4; n++; continue; }
+    if (typeof v === "boolean" && /^(currentUserIsVip|isAlbumAuthorized|isTrackAuthorized|isPlatinumVip|isXimiUhqAuthorized|ximiAuthorized|hasShqAuthorized|isEnglishVip|isMasterVip|isXimaVip|isChildVip|isChildSVip|havePurchased|isVipFirst)$/.test(k) && v !== true) { o[k] = true; n++; continue; }
+    if (typeof v === "boolean" && /^(needVip|needXimiVip|fhqNeedVip|showPrice)$/.test(k) && v !== false) { o[k] = false; n++; continue; }
     if (typeof v === "number" && /(expire|endtime|deadline|validuntil)/i.test(k) && v > 1e9) { const nv = v > 1e11 ? EXPIRE_MS : EXPIRE_S; if (nv !== v) { o[k] = nv; n++; } continue; }
     if (typeof v === "string" && /(expire|endtime|deadline|validuntil)/i.test(k)) { const nv = expireStr(v); if (nv && nv !== v) { o[k] = nv; n++; } continue; }
     n += walk(v);
@@ -318,8 +333,8 @@ function patchHomeBadges(root) {
   if (typeof d.vLogoType === "number" && d.vLogoType !== 2) { d.vLogoType = 2; n++; }
   const ug = d.userGradeInfo;
   if (ug && typeof ug === "object") {
-    if (typeof ug.level === "number" && ug.level !== 8) { ug.level = 8; n++; }
-    const icon8 = "https://imagev2.xmcdn.com/storages/25b2-audiofreehighqps/D2/85/GAqhQ6cL8dSjAAAMawOpSwKq.png!xmagick=webp";
+    if (typeof ug.level === "number" && ug.level !== 9) { ug.level = 9; n++; }
+    const icon8 = "https://imagev2.xmcdn.com/storages/c16f-audiofreehighqps/9B/F5/GKwRIUEJOg_mAAATJwKDO3Ln.png";
     if (typeof ug.icon === "string" && ug.icon !== icon8) { ug.icon = icon8; n++; }
   }
   if (d.isSvip !== true) { d.isSvip = true; n++; }
@@ -334,6 +349,110 @@ function patchHomeBadges(root) {
     if (o.endTime !== undefined && o.endTime !== EXPIRE_MS) { o.endTime = EXPIRE_MS; n++; }
     delete o.tip; delete o.jumpUrl;
   }
-  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 svipStatus=4 isSvip=true vLogoType=2 gradeLevel=8 vipLevel=5 expire=2099-12-31");
+  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 svipStatus=4 isSvip=true vLogoType=2 gradeLevel=9 vipLevel=5 expire=2099-12-31");
+  return n;
+}
+
+// masteruser（business-master-class-mobile-web/common/user）：大师课 SVIP 用户状态，
+// 抓包原值 vipStatus=3、isXimaVip=false。翻成已开通，到期 2099-12-31。
+function patchMasterUser(root) {
+  let n = 0;
+  const d = root && root.data;
+  if (d && typeof d === "object") {
+    if (d.isXimaVip !== true) { d.isXimaVip = true; n++; }
+    if (d.isMasterVip !== true) { d.isMasterVip = true; n++; }
+    if (d.isVip !== true) { d.isVip = true; n++; }
+    if (d.isSvip !== true) { d.isSvip = true; n++; }
+    if (d.vipStatus !== 4) { d.vipStatus = 4; n++; }
+    if (d.svipStatus !== 4) { d.svipStatus = 4; n++; }
+    if (d.expireDate !== EXPIRE_MS) { d.expireDate = EXPIRE_MS; n++; }
+    if (n > 0) console.log("[XMLY] masteruser isMasterVip/isSvip->true expire=2099-12-31");
+  }
+  return n;
+}
+
+// masterpay（business-master-class-mobile-web/v2/tab/payInfo）：大师课付费区，
+// 抓包原值 isMasterVip=false、isVip=false、price=30。翻成已开通、清价格与续费文案。
+function patchMasterPay(root) {
+  let n = 0;
+  const pi = root && root.data && root.data.payInfo;
+  if (pi && typeof pi === "object") {
+    if (pi.isMasterVip !== true) { pi.isMasterVip = true; n++; }
+    if (pi.isVip !== true) { pi.isVip = true; n++; }
+    if (pi.price !== 0) { pi.price = 0; n++; }
+    if (pi.originPrice !== 0) { pi.originPrice = 0; n++; }
+    if (pi.buttonTxt !== "已开通") { pi.buttonTxt = "已开通"; n++; }
+    if (pi.text !== "已开通") { pi.text = "已开通"; n++; }
+    if (pi.description !== "有效期至 2099-12-31") { pi.description = "有效期至 2099-12-31"; n++; }
+    if (pi.salesRemark) { pi.salesRemark = ""; n++; }
+    if (pi.salesRemarkV2) { pi.salesRemarkV2 = ""; n++; }
+    if (pi.iapRetentionPopup !== false) { pi.iapRetentionPopup = false; n++; }
+    if (pi.playBuyTips) { pi.playBuyTips = { baseTips: "有效期至 2099-12-31", extraTips: "" }; n++; }
+    if (pi.expireDate !== EXPIRE_MS) { pi.expireDate = EXPIRE_MS; n++; }
+    if (n > 0) console.log("[XMLY] masterpay isMasterVip->true price=0 expire=2099-12-31");
+  }
+  return n;
+}
+
+// mastermodal（business-master-class-mobile-web/svipPay/modal/info）：SVIP 付费弹窗货架，
+// 清空 data 去弹窗。config/svip_switch 是功能开关（true=入口开），不动。
+function patchMasterModal(root) {
+  if (root && Array.isArray(root.data) && root.data.length > 0) {
+    root.data = [];
+    console.log("[XMLY] mastermodal data cleared");
+    return 1;
+  }
+  return 0;
+}
+
+// grade（mobile-user-grade/grade/getGradeInfo）：等级页数据源。抓包原值 level=4、
+// growthScore=5000、growthProcess=5000/8000，levelInfoList 0-9 各档 needGrowth/activeDays。
+// 拉满 LV9：level=9、成长值与活跃天数全档达成、文案改已达成/已满级、图标换 LV9 图。
+function patchGrade(root) {
+  let n = 0;
+  const d = root && root.data;
+  if (!d || typeof d !== "object") return 0;
+  const list = d.levelInfoList || {};
+  const top = list["9"] || {};
+  if (d.level !== 9) { d.level = 9; n++; }
+  const need = typeof top.needGrowth === "number" ? top.needGrowth : 35000;
+  if (d.growthScore !== need) { d.growthScore = need; n++; }
+  const proc = need + "/" + need;
+  if (d.growthProcess !== proc) { d.growthProcess = proc; n++; }
+  if (top.img && d.img !== top.img) { d.img = top.img; n++; }
+  if (top.levelIcon && d.icon !== top.levelIcon) { d.icon = top.levelIcon; n++; }
+  if (top.darkLevelIcon && d.darkIcon !== top.darkLevelIcon) { d.darkIcon = top.darkLevelIcon; n++; }
+  for (const lv of Object.keys(list)) {
+    const info = list[lv];
+    if (!info || typeof info !== "object") continue;
+    if (typeof info.needGrowth === "number" && info.currentGrowth !== info.needGrowth) { info.currentGrowth = info.needGrowth; n++; }
+    if (typeof info.needActiveDays === "number" && info.activeDays !== info.needActiveDays) { info.activeDays = info.needActiveDays; n++; }
+    const desc = lv === "9" ? "已满级" : "已达成";
+    if (info.levelUpDownProcessDesc !== desc) { info.levelUpDownProcessDesc = desc; n++; }
+    if (info.curLevelProcessDesc !== desc) { info.curLevelProcessDesc = desc; n++; }
+    const isMax = lv === "9";
+    if (info.maxLevel !== isMax) { info.maxLevel = isMax; n++; }
+  }
+  if (n > 0) console.log("[XMLY] grade level=9 growth=" + proc);
+  return n;
+}
+
+// rights（mobile-user-grade/right/levelRight 与 listAllRights）：等级权益清单。
+// levelRight 已解锁 status=1、锁定 0；listAllRights 已拥有 status=2、可领 1、锁定 0。
+// 锁定项翻成解锁显示，buttonDesc 待解锁改已解锁（可佩戴项改去佩戴）。
+// 注意：领取/佩戴动作服务器按真实等级复核，本地只改显示。
+function patchRights(root, unlockedStatus) {
+  let n = 0;
+  const visit = (o) => {
+    if (!o || typeof o !== "object") return;
+    if (Array.isArray(o)) { o.forEach(visit); return; }
+    if (typeof o.level === "number" && typeof o.code === "string" && typeof o.status === "number") {
+      if (o.status === 0) { o.status = unlockedStatus; n++; }
+      if (o.buttonDesc === "待解锁") { o.buttonDesc = o.canWear ? "去佩戴" : "已解锁"; n++; }
+    }
+    for (const k of Object.keys(o)) visit(o[k]);
+  };
+  visit(root && root.data);
+  if (n > 0) console.log("[XMLY] rights unlocked display status->" + unlockedStatus);
   return n;
 }
