@@ -1,4 +1,4 @@
-// 喜马拉雅 会员本地改写 v1.0.8（2026-10-22，豆包维护）
+// 喜马拉雅 会员本地改写 v1.0.9（2026-10-22，豆包维护）
 // 机制依据：对 WeiGiegie/666 的 ximalaya.js 做反混淆分析后确认——原版是纯本地响应改写：
 //   翻 isFree/isPaid 旗标、删 activityInfo 付费推广块、download 接口从原响应里挖出真实 playUrl 重包成已授权。
 // 本版做同样的事，但：不改昵称/头像、不植入任何品牌；只动响应里已存在的字段，任何异常原样放行。
@@ -35,7 +35,8 @@
 // 校准方式：用完 App 后回 Loon 日志列表，找 Script Type 为 HTTP-RESPONSE 的本脚本记录，
 //   里面有 [XMLY] v1.0.1 handler=xxx changed=N 字样即改写有落地；CRON 记录不算数。
 
-const VERSION = "v1.0.8";
+const VERSION = "v1.0.9";
+// v1.0.9：个人页主徽章白金V5改大师课SVIP（vLogoType 2->3，SVIP无等级分档、level=5为会员成长最高档，parentPaidStatus改大师课SVIP，顶层补isMasterVip/isXimaVip；白金权益保留只让出主徽章）。
 // v1.0.8：补大师课三接口（common/user、payInfo、svipPay/modal 清空）+ 等级拉满 LV9（getGradeInfo/levelRight/listAllRights）+ 全抓包可翻旗标补齐（currentUserIsVip/isAlbumAuthorized/isTrackAuthorized/isPlatinumVip/isXimiUhqAuthorized/ximiAuthorized/hasShqAuthorized/isEnglishVip/isMasterVip/isXimaVip/havePurchased，needVip 类置 false）。
 // v1.0.7：SVIP 徽章补齐（home 顶层 isSvip/svipStatus、四块 *Info 缺失时新建、childSVipInfo 同翻、
 // my/vip 与 vip-info/vip-check 同步 SVIP 旗标）；各接口到期统一 2099-12-31（用户指定）。
@@ -330,7 +331,7 @@ function patchHomeBadges(root) {
   const d = root && root.data;
   if (!d || typeof d !== "object") return 0;
   if (typeof d.vipStatus === "number" && d.vipStatus !== 4) { d.vipStatus = 4; n++; }
-  if (typeof d.vLogoType === "number" && d.vLogoType !== 2) { d.vLogoType = 2; n++; }
+  if (d.vLogoType !== 3) { d.vLogoType = 3; n++; } // 2=白金徽章(真机实证)，3=SVIP档
   const ug = d.userGradeInfo;
   if (ug && typeof ug === "object") {
     if (typeof ug.level === "number" && ug.level !== 9) { ug.level = 9; n++; }
@@ -339,8 +340,10 @@ function patchHomeBadges(root) {
   }
   if (d.isSvip !== true) { d.isSvip = true; n++; }
   if (d.svipStatus !== 4) { d.svipStatus = 4; n++; }
-  // 白金最高档 V5（level=5 即徽章「白金V5」），parentPaidStatus 过期文案同步翻面
-  if (typeof d.parentPaidStatus === "string" && d.parentPaidStatus !== "白金会员") { d.parentPaidStatus = "白金会员"; n++; }
+  // 主徽章改大师课 SVIP：SVIP 本身无等级分档（单档），level=5 是会员成长最高档
+  if (typeof d.parentPaidStatus === "string" && d.parentPaidStatus !== "大师课SVIP") { d.parentPaidStatus = "大师课SVIP"; n++; }
+  if (d.isMasterVip !== true) { d.isMasterVip = true; n++; }
+  if (d.isXimaVip !== true) { d.isXimaVip = true; n++; }
   if (ug && typeof ug === "object") {
     if (ug.growthScore !== 35000) { ug.growthScore = 35000; n++; }
     if (typeof ug.cycleListenDay === "number" && ug.cycleListenDay < 310) { ug.cycleListenDay = 310; n++; }
@@ -355,7 +358,7 @@ function patchHomeBadges(root) {
     if (o.endTime !== undefined && o.endTime !== EXPIRE_MS) { o.endTime = EXPIRE_MS; n++; }
     delete o.tip; delete o.jumpUrl;
   }
-  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 svipStatus=4 isSvip=true vLogoType=2 gradeLevel=9 vipLevel=5 expire=2099-12-31");
+  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 svipStatus=4 isSvip=true vLogoType=3(SVIP) gradeLevel=9 vipLevel=5 expire=2099-12-31");
   return n;
 }
 
