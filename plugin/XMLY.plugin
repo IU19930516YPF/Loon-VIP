@@ -13,7 +13,7 @@
 ^https?://mobile\.ximalaya\.com/business-sale-promotion-guide-mobile-web/popup/info/ reject
 
 [Script]
-http-response ^https?:\/\/.+((ximalaya)|(xmcdn))\..+(mobile-user\/v2\/homePage|mobile-user\/my\/vip|business-vip-aggregation-channel-web\/content\/v1|business-vip-center-mobile-web\/user\/vip-info\/v1|vip\/check\/user|product\/detail\/v1|v1\/album\/track\/ts|mobile-playpage\/track\/v4\/baseInfo\/ts|mobile-playpage\/playpage\/tabs\/v2|mobile-playpage\/playpage\/track\/qualityAndEffect|mobile\/download\/v2\/track|mobile-album\/album\/plant\/grass|business-master-class-mobile-web\/(common\/user|v2\/tab\/payInfo|svipPay\/modal\/info)|mobile-user-grade\/(grade\/getGradeInfo|right\/levelRight|right\/listAllRights)) script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/xmly.js?v=1.0.8, requires-body=true, max-size=1048576, tag=喜马拉雅会员改写, enable=true
+http-response ^https?:\/\/.+((ximalaya)|(xmcdn))\..+(mobile-user\/v2\/homePage|mobile-user\/my\/vip|business-vip-aggregation-channel-web\/content\/v1|business-vip-center-mobile-web\/user\/vip-info\/v1|vip\/check\/user|product\/detail\/v1|v1\/album\/track\/ts|mobile-playpage\/track\/v4\/baseInfo\/ts|mobile-playpage\/playpage\/tabs\/v2|mobile-playpage\/playpage\/track\/qualityAndEffect|mobile\/download\/v2\/track|mobile-album\/album\/plant\/grass|business-master-class-mobile-web\/(common\/user|v2\/tab\/payInfo|svipPay\/modal\/info)|mobile-user-grade\/(grade\/getGradeInfo|right\/levelRight|right\/listAllRights)) script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/xmly.js?v=1.0.8.1, requires-body=true, max-size=1048576, tag=喜马拉雅会员改写, enable=true
 
 [MITM]
 hostname = *.ximalaya.com, *.xmcdn.com
