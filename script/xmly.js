@@ -1,4 +1,4 @@
-// 喜马拉雅 会员本地改写 v1.0.6（2026-10-22，豆包维护）
+// 喜马拉雅 会员本地改写 v1.0.7（2026-10-22，豆包维护）
 // 机制依据：对 WeiGiegie/666 的 ximalaya.js 做反混淆分析后确认——原版是纯本地响应改写：
 //   翻 isFree/isPaid 旗标、删 activityInfo 付费推广块、download 接口从原响应里挖出真实 playUrl 重包成已授权。
 // 本版做同样的事，但：不改昵称/头像、不植入任何品牌；只动响应里已存在的字段，任何异常原样放行。
@@ -35,9 +35,13 @@
 // 校准方式：用完 App 后回 Loon 日志列表，找 Script Type 为 HTTP-RESPONSE 的本脚本记录，
 //   里面有 [XMLY] v1.0.1 handler=xxx changed=N 字样即改写有落地；CRON 记录不算数。
 
-const VERSION = "v1.0.6";
-const EXPIRE_MS = Date.now() + 999 * 86400000; // 会员到期：自今天起 999 天（毫秒）
+const VERSION = "v1.0.7";
+// v1.0.7：SVIP 徽章补齐（home 顶层 isSvip/svipStatus、四块 *Info 缺失时新建、childSVipInfo 同翻、
+// my/vip 与 vip-info/vip-check 同步 SVIP 旗标）；各接口到期统一 2099-12-31（用户指定）。
+const EXPIRE_MS = Date.parse("2099-12-31T23:59:59+08:00");
 const EXPIRE_S = Math.floor(EXPIRE_MS / 1000);
+const EXPIRE_DAYS = Math.max(0, Math.ceil((EXPIRE_MS - Date.now()) / 86400000));
+const EXPIRE_STR = "2099-12-31";
 
 // 手动运行/CRON 上下文没有 $request/$response：安静退出，不报错
 if (typeof $request === "undefined" || typeof $response === "undefined") {
@@ -116,6 +120,15 @@ function route(u) {
   return "other";
 }
 
+// 到期字符串按原格式改 2099-12-31
+function expireStr(v) {
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return EXPIRE_STR + v.slice(10);
+  if (/^\d{4}\/\d{2}\/\d{2}/.test(v)) return "2099/12/31" + v.slice(10);
+  if (/^\d{4}年\d{1,2}月\d{1,2}日/.test(v)) return "2099年12月31日" + v.replace(/^\d{4}年\d{1,2}月\d{1,2}日/, "");
+  if (/^\d{4}\.\d{2}\.\d{2}/.test(v)) return "2099.12.31" + v.slice(10);
+  return null;
+}
+
 // 通用深遍历：只翻已存在的权益旗标 + 删付费推广块（activityInfo / extraInfo）
 function walk(o) {
   if (!o || typeof o !== "object") return 0;
@@ -135,6 +148,9 @@ function walk(o) {
     if (k === "vipFreeType" && typeof v === "number" && v !== 1) { o[k] = 1; n++; continue; }
     if (k === "isVip" && v !== true) { o[k] = true; n++; continue; }
     if ((k === "isSvip" || k === "isSVIP" || k === "svip") && typeof v === "boolean" && v !== true) { o[k] = true; n++; continue; }
+    if (k === "svipStatus" && typeof v === "number" && v !== 4) { o[k] = 4; n++; continue; }
+    if (typeof v === "number" && /(expire|endtime|deadline|validuntil)/i.test(k) && v > 1e9) { const nv = v > 1e11 ? EXPIRE_MS : EXPIRE_S; if (nv !== v) { o[k] = nv; n++; } continue; }
+    if (typeof v === "string" && /(expire|endtime|deadline|validuntil)/i.test(k)) { const nv = expireStr(v); if (nv && nv !== v) { o[k] = nv; n++; } continue; }
     n += walk(v);
   }
   return n;
@@ -188,7 +204,7 @@ function patchVip(root) {
         if (nv !== v) { o[k] = nv; n++; hits.push(path + "." + k); }
         continue;
       }
-      if (typeof v === "number" && /(remaindays|vipdays|memberdays|leftdays|totaldays)/.test(lk) && v !== 999) { o[k] = 999; n++; hits.push(path + "." + k); continue; }
+      if (typeof v === "number" && /(remaindays|vipdays|memberdays|leftdays|totaldays)/.test(lk) && v !== EXPIRE_DAYS) { o[k] = EXPIRE_DAYS; n++; hits.push(path + "." + k); continue; }
       // 原版 home 有一步把 S3/S5 开头的字符串改成 S1 开头（疑为会员档位编码），照做
       if (typeof v === "string" && /^S[35]/.test(v)) { o[k] = "S1" + v.slice(2); n++; hits.push(path + "." + k); continue; }
       if (typeof v === "number" && /(type|status|level|grade)/.test(lk) && v === 0) { o[k] = 1; n++; hits.push(path + "." + k); continue; }
@@ -224,6 +240,9 @@ function patchMyVip(root) {
     if (typeof c.vipStatus === "number" && c.vipStatus !== 1) { c.vipStatus = 1; n++; console.log(`[XMLY] myvip card[${i}] vipType=${c.vipType} vipStatus->1`); }
     if (typeof c.vipTraitType === "string" && /(EXPIRED|NEVER)/.test(c.vipTraitType)) { delete c.vipTraitType; n++; console.log(`[XMLY] myvip card[${i}] vipTraitType(del)`); }
     if (Array.isArray(c.cardInfo) && c.cardInfo.length > 0) { c.cardInfo = []; n++; console.log(`[XMLY] myvip card[${i}] cardInfo cleared`); }
+    if (c.isVip !== true) { c.isVip = true; n++; }
+    if (c.isSvip !== true) { c.isSvip = true; n++; }
+    if (c.expireDate !== EXPIRE_MS) { c.expireDate = EXPIRE_MS; n++; }
   });
   return n;
 }
@@ -238,7 +257,9 @@ function patchVipAgg(root) {
   const ui = d.userInfo;
   if (ui && typeof ui === "object") {
     if (typeof ui.vipStatus === "number" && ui.vipStatus !== 1) { ui.vipStatus = 1; n++; console.log("[XMLY] vipagg userInfo.vipStatus->1"); }
-    if (typeof ui.expireDate === "number" && ui.expireDate !== EXPIRE_MS) { ui.expireDate = EXPIRE_MS; n++; console.log("[XMLY] vipagg userInfo.expireDate->+999d"); }
+    if (ui.expireDate !== EXPIRE_MS) { ui.expireDate = EXPIRE_MS; n++; console.log("[XMLY] vipagg userInfo.expireDate->2099-12-31"); }
+    if (ui.isSvip !== true) { ui.isSvip = true; n++; }
+    if (ui.svipStatus !== 4) { ui.svipStatus = 4; n++; }
   }
   if (Array.isArray(d.modules)) {
     const dt = new Date(EXPIRE_MS);
@@ -246,7 +267,8 @@ function patchVipAgg(root) {
     d.modules.forEach((m, i) => {
       if (!m || typeof m !== "object" || typeof m.moduleType !== "string" || m.moduleType.indexOf("VIP_CARD") === -1) return;
       if (typeof m.vipStatus === "number" && m.vipStatus !== 1) { m.vipStatus = 1; n++; console.log(`[XMLY] vipagg module[${i}].vipStatus->1`); }
-      if (typeof m.subTitle === "string" && /过期/.test(m.subTitle)) { m.subTitle = "有效期至 " + ds; n++; console.log(`[XMLY] vipagg module[${i}].subTitle->有效期至 ${ds}`); }
+      if (typeof m.subTitle === "string" && /(过期|有效期|到期)/.test(m.subTitle) && m.subTitle !== "有效期至 " + ds) { m.subTitle = "有效期至 " + ds; n++; console.log(`[XMLY] vipagg module[${i}].subTitle->有效期至 ${ds}`); }
+      if (m.expireDate !== undefined && m.expireDate !== EXPIRE_MS) { m.expireDate = EXPIRE_MS; n++; }
     });
   }
   return n;
@@ -260,7 +282,11 @@ function patchVipInfo(root) {
   const d = root && root.data;
   if (!d || !Array.isArray(d.vips)) return 0;
   d.vips.forEach((v) => {
-    if (v && typeof v === "object" && v.vip === false) { v.vip = true; n++; console.log(`[XMLY] vipinfo vipType=${v.vipType} vip->true`); }
+    if (!v || typeof v !== "object") return;
+    if (v.vip !== true) { v.vip = true; n++; console.log(`[XMLY] vipinfo vipType=${v.vipType} vip->true`); }
+    if (typeof v.status === "number" && v.status !== 4) { v.status = 4; n++; }
+    if (v.expireDate !== EXPIRE_MS) { v.expireDate = EXPIRE_MS; n++; }
+    if (v.endTime !== undefined && v.endTime !== EXPIRE_MS) { v.endTime = EXPIRE_MS; n++; }
   });
   return n;
 }
@@ -269,7 +295,13 @@ function patchVipInfo(root) {
 function patchVipCheck(root) {
   let n = 0;
   const d = root && root.data;
-  if (d && typeof d === "object" && d.isVip === false) { d.isVip = true; n++; console.log("[XMLY] vipcheck isVip->true"); }
+  if (d && typeof d === "object") {
+    if (d.isVip !== true) { d.isVip = true; n++; }
+    if (d.isSvip !== true) { d.isSvip = true; n++; }
+    if (d.svipStatus !== 4) { d.svipStatus = 4; n++; }
+    if (d.expireDate !== EXPIRE_MS) { d.expireDate = EXPIRE_MS; n++; }
+    if (n > 0) console.log("[XMLY] vipcheck isVip/isSvip->true expire->2099-12-31");
+  }
   return n;
 }
 
@@ -290,12 +322,18 @@ function patchHomeBadges(root) {
     const icon8 = "https://imagev2.xmcdn.com/storages/25b2-audiofreehighqps/D2/85/GAqhQ6cL8dSjAAAMawOpSwKq.png!xmagick=webp";
     if (typeof ug.icon === "string" && ug.icon !== icon8) { ug.icon = icon8; n++; }
   }
-  for (const key of ["vipInfo", "svipInfo", "platinumVipInfo"]) {
-    const o = d[key];
-    if (!o || typeof o !== "object") continue;
-    if (typeof o.status === "number" && o.status !== 4) { o.status = 4; n++; }
+  if (d.isSvip !== true) { d.isSvip = true; n++; }
+  if (d.svipStatus !== 4) { d.svipStatus = 4; n++; }
+  for (const key of ["vipInfo", "svipInfo", "platinumVipInfo", "childSVipInfo"]) {
+    let o = d[key];
+    if (!o || typeof o !== "object") { o = {}; d[key] = o; n++; }
+    if (o.isVip !== true) { o.isVip = true; n++; }
+    if (o.status !== 4) { o.status = 4; n++; }
     if (o.level !== 5) { o.level = 5; n++; }
+    if (o.expireDate !== EXPIRE_MS) { o.expireDate = EXPIRE_MS; n++; }
+    if (o.endTime !== undefined && o.endTime !== EXPIRE_MS) { o.endTime = EXPIRE_MS; n++; }
+    delete o.tip; delete o.jumpUrl;
   }
-  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 vLogoType=2 gradeLevel=8 vipLevel=5");
+  if (n > 0) console.log("[XMLY] homebadges vipStatus=4 svipStatus=4 isSvip=true vLogoType=2 gradeLevel=8 vipLevel=5 expire=2099-12-31");
   return n;
 }
