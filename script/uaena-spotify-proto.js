@@ -2,7 +2,7 @@
 // 手写极简 protobuf wire 解析：只沿已知路径下钻、只改 accountAttributes map，其余字段原样保留
 (function () {
   const status = $response.status || $response.statusCode;
-  if (status !== 200 || ($request.method && $request.method !== "POST")) { $done({}); return; }
+  if (status !== 200) { $done({}); return; }
 
   let raw = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
   let buf;
@@ -66,7 +66,7 @@
   const expire = new Date(); expire.setMonth(expire.getMonth() + 1);
   const endDate = expire.toISOString().split(".")[0] + "Z";
   const ATTRS = {
-    "smart-shuffle": "AVAILABLE", "is-euterpe": true, "has-audiobooks-subscription": true,
+    "is-euterpe": true, "has-audiobooks-subscription": true,
     "type": "premium", "payments-initial-campaign": "prepaid",
     "subscription-enddate": endDate, "social-session-free-tier": false,
     "can_use_superbird": true, "jam-social-session": "EXPANDED", "offline": true,
@@ -80,8 +80,18 @@
     "financial-product": "pr:premium,tc:0", "streaming-rules": "",
     "mixing-tools": "EDIT", "mobile": true, "player-license": "premium",
     "com.spotify.madprops.use.ucs.product.state": true,
-    "com.spotify.madprops.delivered.by.ucs": true
+    "com.spotify.madprops.delivered.by.ucs": true,
+    "ab-ad-player-targeting": "0", "allow-advertising-id-transmission": false,
+    "restrict-advertising-id-transmission": true, "player-license-v2": "premium",
+    "shuffle-eligible": true, "enable-crossfade-product-state": "1",
+    "enable-gapless-product-state": "1", "is-eligible-premium-unboxing": true
   };
+  // 必须删除的广告/试用属性：只覆盖 ads=false 不够，ad-use-adlogic 等残留会继续下发音频广告
+  const DELETE_KEYS = new Set(["ad-use-adlogic","ad-catalogues","payment-state",
+    "last-premium-activation-date","on-demand-trial","on-demand-trial-in-progress",
+    "smart-shuffle","at-signal","feature-set-id-masked","strider-key",
+    "is-eligible-for-trial","is-eligible-for-upsell","upsell-state",
+    "ad-session-persistence","ad-formats-preroll-video","is-premium-eligible"]);
 
   function attrValueBytes(v) {
     // AccountAttribute: boolValue=2 varint, stringValue=4 len
@@ -103,6 +113,7 @@
         for (const ef of parseFields(entry)) {
           if (ef.num === 1 && ef.wire === 2) key = dec.decode(entry.subarray(ef.valStart, ef.valEnd));
         }
+        if (key !== null && (DELETE_KEYS.has(key) || /^is-premium-eligible-v\d+$/.test(key))) continue;
         if (key !== null && Object.prototype.hasOwnProperty.call(ATTRS, key)) {
           if (!seen.has(key)) { parts.push(encodeLenField(1, mapEntryBytes(key, ATTRS[key]))); seen.add(key); }
           continue;
@@ -114,6 +125,92 @@
       if (!seen.has(k)) parts.push(encodeLenField(1, mapEntryBytes(k, ATTRS[k])));
     }
     return concatBytes(parts);
+  }
+
+  // assignedValues 里广告相关配置（core-ads 等 scope）改成关闭值，不删字段防默认回退
+  const AD_SCOPE = /(^|[-_])ads?([-_]|$)|adlogic|upsell|freetier|reinventfree|promo/i;
+  function patchAssignedValue(entry) {
+    let scope = "", name = "";
+    for (const f of parseFields(entry)) {
+      if (f.num === 1 && f.wire === 2) {
+        const pid = entry.subarray(f.valStart, f.valEnd);
+        for (const pf of parseFields(pid)) {
+          if (pf.wire !== 2) continue;
+          const v = dec.decode(pid.subarray(pf.valStart, pf.valEnd));
+          if (pf.num === 1) scope = v; else if (pf.num === 2) name = v;
+        }
+      }
+    }
+    if (!AD_SCOPE.test(scope) && !/adlogic|upsell/i.test(name)) return entry;
+    const parts = [];
+    for (const f of parseFields(entry)) {
+      if (f.num === 3 && f.wire === 2) parts.push(encodeLenField(3, new Uint8Array(writeVarint(1n << 3n).concat(writeVarint(0)))));
+      else if (f.num === 4 && f.wire === 2) parts.push(encodeLenField(4, new Uint8Array(writeVarint(1n << 3n).concat(writeVarint(0)))));
+      else if (f.num === 5 && f.wire === 2) parts.push(encodeLenField(5, encodeLenField(1, enc.encode("0"))));
+      else parts.push(entry.subarray(f.start, f.end));
+    }
+    return concatBytes(parts);
+  }
+  function patchConfiguration(b) {
+    const parts = [];
+    for (const f of parseFields(b)) {
+      if (f.num === 3 && f.wire === 2) parts.push(encodeLenField(3, patchAssignedValue(b.subarray(f.valStart, f.valEnd))));
+      else parts.push(b.subarray(f.start, f.end));
+    }
+    return concatBytes(parts);
+  }
+  // UcsResponse：field1 resolveSuccess->configuration，field3 accountAttributesSuccess
+  function patchUcsResponse(b) {
+    let hit = false; const parts = [];
+    for (const f of parseFields(b)) {
+      if (f.num === 3 && f.wire === 2) { parts.push(encodeLenField(3, patchAttrsResponse(b.subarray(f.valStart, f.valEnd)))); hit = true; }
+      else if (f.num === 1 && f.wire === 2) {
+        const inner = b.subarray(f.valStart, f.valEnd); const rp = [];
+        for (const rf of parseFields(inner)) {
+          if (rf.num === 1 && rf.wire === 2) rp.push(encodeLenField(1, patchConfiguration(inner.subarray(rf.valStart, rf.valEnd))));
+          else rp.push(inner.subarray(rf.start, rf.end));
+        }
+        parts.push(encodeLenField(1, concatBytes(rp)));
+      }
+      else parts.push(b.subarray(f.start, f.end));
+    }
+    return hit ? concatBytes(parts) : null;
+  }
+  function patchWrapper(b) { // UcsResponseWrapper: field1 success = UcsResponse
+    let hit = false; const parts = [];
+    for (const f of parseFields(b)) {
+      if (!hit && f.num === 1 && f.wire === 2) {
+        const patched = patchUcsResponse(b.subarray(f.valStart, f.valEnd));
+        if (patched) { parts.push(encodeLenField(1, patched)); hit = true; continue; }
+      }
+      parts.push(b.subarray(f.start, f.end));
+    }
+    return hit ? concatBytes(parts) : null;
+  }
+  function patchBootstrap(b) { // field2 ucsResponseV0, field3 trialsFacade 删除
+    let hit = false; const parts = [];
+    for (const f of parseFields(b)) {
+      if (f.num === 3) continue;
+      if (!hit && f.num === 2 && f.wire === 2) {
+        const inner = b.subarray(f.valStart, f.valEnd); const wp = [];
+        for (const wf of parseFields(inner)) {
+          if (wf.num === 1 && wf.wire === 2) {
+            const succ = inner.subarray(wf.valStart, wf.valEnd); const sp = [];
+            for (const sf of parseFields(succ)) {
+              if (sf.num === 1 && sf.wire === 2) {
+                const patched = patchWrapper(succ.subarray(sf.valStart, sf.valEnd));
+                sp.push(patched ? encodeLenField(1, patched) : succ.subarray(sf.start, sf.end));
+                if (patched) hit = true;
+              } else sp.push(succ.subarray(sf.start, sf.end));
+            }
+            wp.push(encodeLenField(1, concatBytes(sp)));
+          } else wp.push(inner.subarray(wf.start, wf.end));
+        }
+        parts.push(encodeLenField(2, concatBytes(wp))); continue;
+      }
+      parts.push(b.subarray(f.start, f.end));
+    }
+    return hit ? concatBytes(parts) : null;
   }
 
   // 沿路径 [fieldNum,...] 下钻重建；路径缺失返回 null
@@ -134,8 +231,8 @@
   try {
     const url = $request.url;
     let out = null;
-    if (url.includes("bootstrap/v1/bootstrap")) out = patchPath(buf, [2, 1, 1, 1, 3]);
-    else if (url.includes("user-customization-service/v1/customize")) out = patchPath(buf, [1, 3]);
+    if (url.includes("bootstrap/v1/bootstrap")) out = patchBootstrap(buf);
+    else if (url.includes("user-customization-service/v1/customize") || url.includes("nebula/v1/configuration/attributes")) out = patchWrapper(buf);
     if (!out) { $done({}); return; }
     if ($response.bodyBytes !== undefined) $done({ bodyBytes: out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) });
     else $done({ body: out });
