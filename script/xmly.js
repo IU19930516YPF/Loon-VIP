@@ -339,6 +339,12 @@ function patchHomeBadges(root) {
   }
   if (d.isSvip !== true) { d.isSvip = true; n++; }
   if (d.svipStatus !== 4) { d.svipStatus = 4; n++; }
+  // 白金最高档 V5（level=5 即徽章「白金V5」），parentPaidStatus 过期文案同步翻面
+  if (typeof d.parentPaidStatus === "string" && d.parentPaidStatus !== "白金会员") { d.parentPaidStatus = "白金会员"; n++; }
+  if (ug && typeof ug === "object") {
+    if (ug.growthScore !== 35000) { ug.growthScore = 35000; n++; }
+    if (typeof ug.cycleListenDay === "number" && ug.cycleListenDay < 310) { ug.cycleListenDay = 310; n++; }
+  }
   for (const key of ["vipInfo", "svipInfo", "platinumVipInfo", "childSVipInfo"]) {
     let o = d[key];
     if (!o || typeof o !== "object") { o = {}; d[key] = o; n++; }
