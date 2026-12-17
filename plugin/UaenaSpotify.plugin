@@ -1,5 +1,5 @@
 #!name=uaena Spotify
-#!desc=部分解锁 Premium：去播放广告、去随机播放、歌手/专辑列表正常展示。音质不能设超高。建议登录后再开启，重启 App 等生效
+#!desc=部分解锁 Premium：去播放广告、去随机播放、歌手/专辑列表正常展示、外语歌词翻译双语显示（歌词文本发 Google 翻译接口，不带账号令牌）。音质不能设超高。建议登录后再开启，重启 App 等生效。「创建」按钮在 Spotify 设置→内容和显示里关
 #!author=uaena
 #!homepage=https://i.zxcvbnm123.kdns.fr/uaena-spotify/uaena-spotify.plugin
 
@@ -18,6 +18,7 @@ DOMAIN-SUFFIX,ads-fa.spotify.com,REJECT
 [Script]
 http-response ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|nebula\/v1\/configuration\/attributes) script-path=https://i.zxcvbnm123.kdns.fr/uaena-spotify/uaena-spotify-proto.js, requires-body=true, binary-body-mode=true, max-size=1048576, timeout=10, tag=uaena Spotify-Premium, enable=true
 http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(artistview\/v1\/artist|album-entity-view\/v2\/album)\/ script-path=https://i.zxcvbnm123.kdns.fr/uaena-spotify/uaena-spotify-json.js, tag=uaena Spotify-列表, enable=true
+http-response ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/color-lyrics\/ script-path=https://i.zxcvbnm123.kdns.fr/uaena-spotify/uaena-spotify-lyrics.js, requires-body=true, max-size=1048576, timeout=15, tag=uaena Spotify-歌词翻译, enable=true
 
 [MITM]
 hostname = spclient.wg.spotify.com, *spclient.spotify.com
