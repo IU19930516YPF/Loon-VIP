@@ -1,19 +1,19 @@
 #!name=uaena 网盘直链
-#!desc=v1.0.0：网盘网页提取文件直链下载地址，支持百度/阿里/移动/天翼/迅雷/夸克/UC/123 八大网盘。装好后用 Safari 打开网盘网页版登录，页面右下角出现「uaena直链⚙」按钮，文件列表里会出现直链下载入口。未真机验收。aria2 本地推送（localhost）与需改 Referer/User-Agent 的接口在手机页面环境受限，复制直链下载为主。
+#!desc=v1.0.1：网盘网页提取文件直链下载地址，支持百度/阿里/移动/天翼/迅雷/夸克/UC/123 八大网盘。装好后用 Safari 打开网盘网页版登录，页面右下角出现「uaena直链⚙」按钮，文件列表里会出现直链下载入口。未真机验收。aria2 本地推送（localhost）与需改 Referer/User-Agent 的接口在手机页面环境受限，复制直链下载为主。
 #!author=uaena
 #!homepage=https://github.com/IU19930516YPF/Loon-VIP
 
 [Script]
-http-response ^https?:\/\/(pan|yun)\.baidu\.com\/(disk|s|share|pfile|aipan|embed|youth) script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-百度注入, enable=true
-http-response ^https?:\/\/www\.(aliyundrive|alipan)\.com\/(s|drive) script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-阿里注入, enable=true
-http-response ^https?:\/\/(yun|caiyun)\.139\.com\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-移动注入, enable=true
-http-response ^https?:\/\/cloud\.189\.cn\/web\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-天翼注入, enable=true
-http-response ^https?:\/\/pan\.xunlei\.com\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-迅雷注入, enable=true
-http-response ^https?:\/\/pan\.quark\.cn\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-夸克注入, enable=true
-http-response ^https?:\/\/drive\.uc\.cn\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-UC注入, enable=true
-http-response ^https?:\/\/[^\/]*\.123(pan\.com|pan\.cn|684\.com|865\.com|952\.com|912\.com)\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.0, requires-body=true, max-size=2097152, tag=uaena网盘直链-123注入, enable=true
-http-request ^https?:\/\/[^\/]*\.(baidu\.com|baidupcs\.com|aliyundrive\.com|alipan\.com|139\.com|189\.cn|xunlei\.com|quark\.cn|uc\.cn|123pan\.com|123pan\.cn)\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-cors.js?v=1.0.0, tag=uaena网盘直链-预检, enable=true
-http-response ^https?:\/\/[^\/]*\.(baidu\.com|baidupcs\.com|aliyundrive\.com|alipan\.com|139\.com|189\.cn|xunlei\.com|quark\.cn|uc\.cn|123pan\.com|123pan\.cn)\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-cors.js?v=1.0.0, requires-body=false, tag=uaena网盘直链-CORS, enable=true
+http-response ^https?:\/\/(pan|yun)\.baidu\.com(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-百度注入, enable=true
+http-response ^https?:\/\/www\.(aliyundrive|alipan)\.com(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-阿里注入, enable=true
+http-response ^https?:\/\/(yun|caiyun)\.139\.com(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-移动注入, enable=true
+http-response ^https?:\/\/cloud\.189\.cn(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-天翼注入, enable=true
+http-response ^https?:\/\/pan\.xunlei\.com(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-迅雷注入, enable=true
+http-response ^https?:\/\/pan\.quark\.cn(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-夸克注入, enable=true
+http-response ^https?:\/\/drive\.uc\.cn(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-UC注入, enable=true
+http-response ^https?:\/\/[^\/]*\.123(pan\.com|pan\.cn|684\.com|865\.com|952\.com|912\.com)(\/.*)?$ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-inject.js?v=1.0.1, requires-body=true, max-size=2097152, tag=uaena网盘直链-123注入, enable=true
+http-request ^https?:\/\/[^\/]*\.(baidu\.com|baidupcs\.com|aliyundrive\.com|alipan\.com|139\.com|189\.cn|xunlei\.com|quark\.cn|uc\.cn|123pan\.com|123pan\.cn)\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-cors.js?v=1.0.1, tag=uaena网盘直链-预检, enable=true
+http-response ^https?:\/\/[^\/]*\.(baidu\.com|baidupcs\.com|aliyundrive\.com|alipan\.com|139\.com|189\.cn|xunlei\.com|quark\.cn|uc\.cn|123pan\.com|123pan\.cn)\/ script-path=https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-cors.js?v=1.0.1, requires-body=false, tag=uaena网盘直链-CORS, enable=true
 
 [MITM]
 hostname = pan.baidu.com, yun.baidu.com, openapi.baidu.com, *.baidupcs.com, www.aliyundrive.com, www.alipan.com, api.aliyundrive.com, yun.139.com, caiyun.139.com, *.139.com, cloud.189.cn, api.cloud.189.cn, pan.xunlei.com, api-pan.xunlei.com, pan.quark.cn, drive-pc.quark.cn, drive.uc.cn, pc-api.uc.cn, *.123pan.com, *.123pan.cn, *.123684.com, *.123865.com, *.123952.com, *.123912.com
