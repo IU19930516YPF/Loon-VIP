@@ -1,4 +1,4 @@
-// uaena 网盘直链 v1.0.0 注入脚本：往网盘网页 HTML 注入 bundle，去 CSP 头
+// uaena 网盘直链 v1.0.1 注入脚本：往网盘网页 HTML 注入 bundle，去 CSP 头
 (function () {
   if (typeof $response === "undefined" || !$response) { $done({}); return; }
   var headers = $response.headers || {};
@@ -14,10 +14,10 @@
     $done({ headers: headers, body: body });
     return;
   }
-  var tag = '<script src="https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-bundle.js?v=1.0.0"></script>';
+  var tag = '<script src="https://raw.githubusercontent.com/IU19930516YPF/Loon-VIP/main/script/uaena-linkswift-bundle.js?v=1.0.1"></script>';
   if (body.indexOf("</body>") !== -1) body = body.replace("</body>", tag + "</body>");
   else if (body.indexOf("</head>") !== -1) body = body.replace("</head>", tag + "</head>");
   else body = body + tag;
-  console.log("[uaena网盘直链] injected v1.0.0 " + ($request ? $request.url : ""));
+  console.log("[uaena网盘直链] injected v1.0.1 " + ($request ? $request.url : ""));
   $done({ headers: headers, body: body });
 })();
